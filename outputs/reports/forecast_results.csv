@@ -1,0 +1,15 @@
+Order Date,Day_Ahead,Moving_Average_Forecast,Linear_Regression_Forecast,Selected_Model_Forecast,Selected_Model_Name
+2026-01-01,1,3228.85,2125.45,2125.45,Linear Regression
+2026-01-02,2,3304.99,2213.95,2213.95,Linear Regression
+2026-01-03,3,3317.85,1529.78,1529.78,Linear Regression
+2026-01-04,4,3320.74,1376.01,1376.01,Linear Regression
+2026-01-05,5,3361.24,2207.52,2207.52,Linear Regression
+2026-01-06,6,3423.71,2389.37,2389.37,Linear Regression
+2026-01-07,7,3483.84,2032.74,2032.74,Linear Regression
+2026-01-08,8,3512.81,2179.61,2179.61,Linear Regression
+2026-01-09,9,3068.0,2268.11,2268.11,Linear Regression
+2026-01-10,10,3138.71,1583.94,1583.94,Linear Regression
+2026-01-11,11,3220.41,1430.17,1430.17,Linear Regression
+2026-01-12,12,3280.86,2261.68,2261.68,Linear Regression
+2026-01-13,13,3262.31,2443.53,2443.53,Linear Regression
+2026-01-14,14,3246.98,2086.9,2086.9,Linear Regression

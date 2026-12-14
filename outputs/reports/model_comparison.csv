@@ -1,0 +1,5 @@
+Model,MAE,MSE,RMSE,MAPE_Pct,MAPE,MAPE_Note
+Linear Regression,1360.22,4584303.87,2141.1,83.15,83.15%,Computed across all test days.
+Moving Average (30-Day),1497.15,5035944.01,2244.09,97.92,97.92%,Computed across all test days.
+Moving Average (14-Day),1505.25,5091805.26,2256.5,98.08,98.08%,Computed across all test days.
+Moving Average (7-Day),1595.25,5671766.71,2381.55,106.83,106.83%,Computed across all test days.

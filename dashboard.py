@@ -101,18 +101,25 @@ ACCENT_COLOR = "#D97706"
 def load_and_prepare_cleaned_data(refresh_token: int = 0) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Load cleaned dataset; run cleaning pipeline if cleaned CSV does not exist."""
     _ = refresh_token
+    if CLEANED_PATH.exists():
+        df_cleaned = load_cleaned_data(CLEANED_PATH)
+        if RAW_PATH.exists():
+            _, clean_summary = clean_sales_data(RAW_PATH, CLEANED_PATH, report_filepath=None)
+        else:
+            clean_summary = {
+                "final_cleaned_records": len(df_cleaned),
+                "remaining_missing_values": int(df_cleaned.isnull().sum().sum()),
+            }
+        return df_cleaned, clean_summary
+
     if not RAW_PATH.exists():
         raise FileNotFoundError(
             f"Raw dataset missing at '{RAW_PATH}'. Generate sample data or upload sales.csv."
         )
 
-    if not CLEANED_PATH.exists():
-        df_cleaned, clean_summary = clean_sales_data(
-            RAW_PATH, CLEANED_PATH, report_filepath="outputs/reports/day2_cleaning_summary.md"
-        )
-    else:
-        df_cleaned = load_cleaned_data(CLEANED_PATH)
-        _, clean_summary = clean_sales_data(RAW_PATH, CLEANED_PATH, report_filepath=None)
+    df_cleaned, clean_summary = clean_sales_data(
+        RAW_PATH, CLEANED_PATH, report_filepath="outputs/reports/day2_cleaning_summary.md"
+    )
     return df_cleaned, clean_summary
 
 

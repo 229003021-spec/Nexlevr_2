@@ -50,10 +50,12 @@ def _standardize_text_column(
     """
     original = series.copy()
     non_null_mask = series.notna()
+    if not non_null_mask.any():
+        return series.copy(), 0
 
-    cleaned = series.copy()
+    cleaned = series.astype(object).copy()
     cleaned_vals = (
-        series[non_null_mask]
+        series.loc[non_null_mask]
         .astype(str)
         .str.strip()
         .str.replace(r"\s+", " ", regex=True)
@@ -66,22 +68,27 @@ def _standardize_text_column(
     else:
         cleaned_vals = cleaned_vals.str.title()
 
-    cleaned.loc[non_null_mask] = cleaned_vals
-    changed_count = int((original[non_null_mask].astype(str) != cleaned_vals).sum())
+    cleaned.loc[non_null_mask] = cleaned_vals.astype(object)
+    changed_count = int((original.loc[non_null_mask].astype(str) != cleaned_vals.astype(str)).sum())
     return cleaned, changed_count
 
 
 def _parse_numeric_column(series: pd.Series) -> pd.Series:
-    """Convert strings with currency symbols or commas into numeric floats."""
-    cleaned_str = (
-        series.astype(str)
-        .str.replace("$", "", regex=False)
-        .str.replace(",", "", regex=False)
-        .str.strip()
-    )
-    # Keep actual NaNs as NaN instead of string 'nan'
-    cleaned_str = cleaned_str.where(series.notna(), np.nan)
-    return pd.to_numeric(cleaned_str, errors="coerce")
+    """Convert strings with currency symbols or commas into numeric float64 values."""
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce").astype(float)
+
+    cleaned = pd.Series(np.nan, index=series.index, dtype=object)
+    non_null = series.notna()
+    if non_null.any():
+        cleaned.loc[non_null] = (
+            series.loc[non_null]
+            .astype(str)
+            .str.replace("$", "", regex=False)
+            .str.replace(",", "", regex=False)
+            .str.strip()
+        )
+    return pd.to_numeric(cleaned, errors="coerce").astype(float)
 
 
 def clean_sales_data(
@@ -206,6 +213,7 @@ def clean_sales_data(
     missing_handled: dict[str, int] = {}
 
     # 5a. Order ID
+    df["Order ID"] = df["Order ID"].astype(object)
     missing_oid_mask = df["Order ID"].isna() | (df["Order ID"].astype(str).str.strip() == "")
     missing_oid_count = int(missing_oid_mask.sum())
     if missing_oid_count > 0:
@@ -252,21 +260,24 @@ def clean_sales_data(
             & df["Quantity Sold"].notna()
             & (df["Quantity Sold"] > 0)
         )
-        df.loc[can_derive_price, "Unit Price"] = (
-            df.loc[can_derive_price, "Revenue"] / df.loc[can_derive_price, "Quantity Sold"]
-        ).round(2)
+        if can_derive_price.any():
+            df.loc[can_derive_price, "Unit Price"] = (
+                df.loc[can_derive_price, "Revenue"] / df.loc[can_derive_price, "Quantity Sold"]
+            ).astype(float).round(2)
 
         still_missing_price = df["Unit Price"].isna()
-        product_median_price = (
-            df.loc[df["Unit Price"] > 0].groupby("Product")["Unit Price"].median().to_dict()
-        )
-        overall_median_price = float(df.loc[df["Unit Price"] > 0, "Unit Price"].median())
-        df.loc[still_missing_price, "Unit Price"] = (
-            df.loc[still_missing_price, "Product"]
-            .map(product_median_price)
-            .fillna(overall_median_price)
-            .round(2)
-        )
+        if still_missing_price.any():
+            product_median_price = (
+                df.loc[df["Unit Price"] > 0].groupby("Product")["Unit Price"].median().to_dict()
+            )
+            overall_median_price = float(df.loc[df["Unit Price"] > 0, "Unit Price"].median())
+            mapped_prices = pd.to_numeric(
+                df.loc[still_missing_price, "Product"].map(product_median_price),
+                errors="coerce",
+            )
+            df.loc[still_missing_price, "Unit Price"] = (
+                mapped_prices.fillna(overall_median_price).astype(float).round(2)
+            )
     missing_handled["Unit Price"] = missing_price_count
 
     # 5f. Quantity Sold (derive from Revenue/Unit Price if valid, else Product median qty)
@@ -280,24 +291,27 @@ def clean_sales_data(
             & df["Unit Price"].notna()
             & (df["Unit Price"] > 0)
         )
-        df.loc[can_derive_qty, "Quantity Sold"] = (
-            (df.loc[can_derive_qty, "Revenue"] / df.loc[can_derive_qty, "Unit Price"])
-            .round()
-            .clip(lower=1)
-        )
+        if can_derive_qty.any():
+            df.loc[can_derive_qty, "Quantity Sold"] = (
+                (df.loc[can_derive_qty, "Revenue"] / df.loc[can_derive_qty, "Unit Price"])
+                .astype(float)
+                .round()
+                .clip(lower=1)
+            )
 
         still_missing_qty = df["Quantity Sold"].isna()
-        product_median_qty = (
-            df.loc[df["Quantity Sold"] > 0].groupby("Product")["Quantity Sold"].median().to_dict()
-        )
-        overall_median_qty = float(df.loc[df["Quantity Sold"] > 0, "Quantity Sold"].median())
-        df.loc[still_missing_qty, "Quantity Sold"] = (
-            df.loc[still_missing_qty, "Product"]
-            .map(product_median_qty)
-            .fillna(overall_median_qty)
-            .round()
-            .clip(lower=1)
-        )
+        if still_missing_qty.any():
+            product_median_qty = (
+                df.loc[df["Quantity Sold"] > 0].groupby("Product")["Quantity Sold"].median().to_dict()
+            )
+            overall_median_qty = float(df.loc[df["Quantity Sold"] > 0, "Quantity Sold"].median())
+            mapped_qtys = pd.to_numeric(
+                df.loc[still_missing_qty, "Product"].map(product_median_qty),
+                errors="coerce",
+            )
+            df.loc[still_missing_qty, "Quantity Sold"] = (
+                mapped_qtys.fillna(overall_median_qty).astype(float).round().clip(lower=1)
+            )
     missing_handled["Quantity Sold"] = missing_qty_count
 
     # Missing Revenue count recorded before recalculation
